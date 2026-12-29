@@ -79,6 +79,25 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+
+def _resource_limit_hint(message: str) -> str | None:
+    message = message.lower()
+
+    if "between 2 and 12" in message and "burst" in message:
+        return "Use between 2 and 12 frames."
+
+    if "aggregate" in message or "total pixels" in message:
+        return "Reduce frame count, crop, or downsample."
+
+    if "allowed maximum" in message and "bytes" in message:
+        return "Try compressing the image or using a smaller file."
+
+    if "allowed maximum" in message and "pixels" in message:
+        return "Crop or downsample the image."
+
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -103,7 +122,14 @@ def main(argv: list[str] | None = None) -> int:
             result = recover(args.image, **options)
         result_path = result.save(args.out)
     except (ChromaRecoverError, ValueError) as exc:
-        print(f"chromarecover: {exc}", file=sys.stderr)
+        message = str(exc)
+        print(f"chromarecover: {message}", file=sys.stderr)
+
+        hint = _resource_limit_hint(message)
+
+        if hint and hint.lower() not in message.lower():
+            print(f"Hint: {hint}", file=sys.stderr)
+
         return 2
 
     print(
